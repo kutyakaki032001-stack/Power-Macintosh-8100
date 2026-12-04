@@ -1,0 +1,8 @@
+{
+  "name": "Power Macintosh 8100/80AV — 1994",
+  "description": "Hyper-realistic 3D model of a 1994 Apple Power Macintosh 8100/80AV tower with procedural textures, Apple Extended Keyboard II, ADB mouse, and a 90s teen bedroom lit by a crystal-base desk lamp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
