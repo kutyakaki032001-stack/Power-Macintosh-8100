@@ -1186,3 +1186,569 @@ export function createClutterLabelTexture(
 
   return finalizeTexture(canvas, true, maxAnisotropy);
 }
+
+/**
+ * Front bezel texture for the Apple Macintosh Color Display M1212:
+ * - Same 1994 platinum-beige ABS grain, scuffs, and warm aging as the Power Mac
+ * - Subtle finger smudges near lower corners
+ * - Vector 6-stripe Rainbow Apple logo at bottom-left (x = 0.12 W, width = 0.03 W)
+ */
+export function createM1212FrontBezelMaps(maxAnisotropy: number): PbrTextureSet {
+  return createPlatinumPlasticMaps(maxAnisotropy, {
+    width: 1024,
+    height: 1024,
+    seed: 1212,
+    topYellowing: 0.24,
+    edgeGrime: 0.36,
+    smudges: [
+      { x: 0.14, y: 0.88, r: 0.12, strength: 0.28 },
+      { x: 0.85, y: 0.88, r: 0.12, strength: 0.32 },
+      { x: 0.5, y: 0.94, r: 0.18, strength: 0.2 },
+    ],
+    overlay: (ctx, w, h) => {
+      // Bottom bezel center Y in UV top-down coords:
+      // Screen opening ends at y = 0.13 + 0.595 = 0.725 W; bezel bottom is 0.82 W.
+      // Normalized Y along bezel height (0..0.82 W): screen bottom = 0.725 / 0.82 = 0.8841
+      // Center of lower bezel margin = (0.8841 + 1.0) / 2 = 0.942
+      drawClassicRainbowApple(ctx, w * 0.12, h * 0.94, w * 0.03, 1212);
+    },
+  });
+}
+
+/**
+ * Control strip texture (spans x = 0.05 W .. 0.93 W -> normalized u in [0..1]):
+ * - Contrast half-filled circle icon left of x = 0.20 W (u = (0.20 - 0.05)/0.88 = 0.170)
+ * - Brightness sun icon left of x = 0.30 W (u = (0.30 - 0.05)/0.88 = 0.284)
+ */
+export function createM1212ControlStripMaps(maxAnisotropy: number): PbrTextureSet {
+  return createPlatinumPlasticMaps(maxAnisotropy, {
+    width: 1024,
+    height: 128,
+    seed: 1215,
+    topYellowing: 0.14,
+    edgeGrime: 0.34,
+    smudges: [
+      { x: 0.17, y: 0.55, r: 0.1, strength: 0.42 },
+      { x: 0.285, y: 0.55, r: 0.1, strength: 0.42 },
+      { x: 0.905, y: 0.5, r: 0.08, strength: 0.48 },
+    ],
+    overlay: (ctx, w, h) => {
+      const iconColor = '#46423a';
+      ctx.strokeStyle = iconColor;
+      ctx.fillStyle = iconColor;
+
+      // Contrast icon (half-filled circle) to the left of the contrast wheel (u ≈ 0.126)
+      const cx1 = w * 0.126;
+      const cy = h * 0.54;
+      const r1 = h * 0.18;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(cx1, cy, r1, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx1, cy, r1 - 0.8, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Brightness icon (sun circle + 8 short rays) to the left of brightness wheel (u ≈ 0.240)
+      const cx2 = w * 0.24;
+      const r2 = h * 0.11;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(cx2, cy, r2, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx2 + Math.cos(a) * (r2 + 4), cy + Math.sin(a) * (r2 + 4));
+        ctx.lineTo(cx2 + Math.cos(a) * (r2 + 10), cy + Math.sin(a) * (r2 + 10));
+        ctx.stroke();
+      }
+    },
+  });
+}
+
+/**
+ * Dirt-and-wear texture for the 30-rib fluted Contrast/Brightness thumbwheels.
+ */
+export function createM1212KnobMaps(maxAnisotropy: number, seed: number): PbrTextureSet {
+  return createPlatinumPlasticMaps(maxAnisotropy, {
+    width: 256,
+    height: 128,
+    seed,
+    topYellowing: 0.18,
+    edgeGrime: 0.52,
+    smudges: [{ x: 0.5, y: 0.5, r: 0.45, strength: 0.35 }],
+    overlay: (ctx, w, h) => {
+      // Subtle rib-groove grime bands along UV X (wraps around circumference)
+      for (let i = 0; i < 30; i++) {
+        const x = ((i + 0.5) / 30) * w;
+        ctx.fillStyle = 'rgba(72, 65, 52, 0.22)';
+        ctx.fillRect(x - 1.4, 0, 2.8, h);
+      }
+    },
+  });
+}
+
+/**
+ * Rectangular Power Button face texture with crisp IEC power symbol.
+ */
+export function createM1212PowerBtnMaps(maxAnisotropy: number): PbrTextureSet {
+  return createPlatinumPlasticMaps(maxAnisotropy, {
+    width: 256,
+    height: 128,
+    seed: 1221,
+    topYellowing: 0.1,
+    edgeGrime: 0.45,
+    smudges: [{ x: 0.5, y: 0.5, r: 0.35, strength: 0.4 }],
+    overlay: (ctx, w, h) => {
+      const cx = w * 0.5;
+      const cy = h * 0.52;
+      const r = h * 0.22;
+      ctx.strokeStyle = '#3f3b34';
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, -Math.PI * 0.26, Math.PI * 1.26);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r - 3);
+      ctx.lineTo(cx, cy + 2);
+      ctx.stroke();
+    },
+  });
+}
+
+/**
+ * High-resolution 1993 Apple Macintosh Color Display M1212 Rear Adhesive Label (1536 x 512):
+ * - Left: black Apple logo, condensed Garamond "Macintosh Color Display", Cupertino / Japan / 100-240V ratings, UL/CSA/GS/CE badges
+ * - Center: boxed FCC ID: BCGM1212, Family Number: M1212, Factory ID: SDN, lightning WARNING / ADVERTENCIA triangle
+ * - Right: tiny crisp FCC compliance paragraphs & copyright line
+ */
+export function createM1212RearLabelTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const w = 1536;
+  const h = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  // Rounded-corner label background with aged glossy off-white paper tone
+  const rad = 28;
+  ctx.clearRect(0, 0, w, h);
+  ctx.beginPath();
+  ctx.moveTo(rad, 0);
+  ctx.lineTo(w - rad, 0);
+  ctx.quadraticCurveTo(w, 0, w, rad);
+  ctx.lineTo(w, h - rad);
+  ctx.quadraticCurveTo(w, h, w - rad, h);
+  ctx.lineTo(rad, h);
+  ctx.quadraticCurveTo(0, h, 0, h - rad);
+  ctx.lineTo(0, rad);
+  ctx.quadraticCurveTo(0, 0, rad, 0);
+  ctx.closePath();
+  ctx.clip();
+
+  ctx.fillStyle = '#ddd7c9';
+  ctx.fillRect(0, 0, w, h);
+
+  const rng = createRng(199312);
+  for (let i = 0; i < 2400; i++) {
+    ctx.fillStyle = rng() > 0.5 ? 'rgba(135,124,102,0.045)' : 'rgba(255,252,245,0.06)';
+    ctx.fillRect(rng() * w, rng() * h, 2 + rng() * 5, 2 + rng() * 4);
+  }
+
+  // Slight aged adhesive darkening at top/bottom edges
+  const edgeGrad = ctx.createLinearGradient(0, 0, 0, h);
+  edgeGrad.addColorStop(0, 'rgba(145,130,98,0.16)');
+  edgeGrad.addColorStop(0.08, 'rgba(145,130,98,0)');
+  edgeGrad.addColorStop(0.92, 'rgba(145,130,98,0)');
+  edgeGrad.addColorStop(1, 'rgba(145,130,98,0.2)');
+  ctx.fillStyle = edgeGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle dark border inset
+  ctx.strokeStyle = 'rgba(55,50,42,0.32)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(10, 10, w - 20, h - 20);
+
+  // --- LEFT COLUMN: Apple Logo + Macintosh Color Display + Ratings + Certifications ---
+  ctx.save();
+  ctx.translate(64, 68);
+  ctx.scale(0.42, 0.42);
+  ctx.fillStyle = '#252320';
+  ctx.beginPath();
+  ctx.moveTo(2, -32);
+  ctx.bezierCurveTo(2, -45, 13, -55, 25, -56);
+  ctx.bezierCurveTo(26, -43, 15, -32, 2, -32);
+  ctx.moveTo(0, -24);
+  ctx.bezierCurveTo(9, -29, 25, -29, 36, -18);
+  ctx.bezierCurveTo(39, -15, 41, -12, 42, -9);
+  pathForAppleBody(ctx);
+  ctx.fill();
+  ctx.restore();
+
+  // Large condensed serif "Macintosh Color Display"
+  ctx.save();
+  ctx.translate(106, 72);
+  ctx.scale(0.76, 1.0);
+  ctx.fillStyle = '#24221e';
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 46px "Cormorant Garamond", "EB Garamond", Georgia, serif';
+  ctx.fillText('Macintosh Color Display', 0, 0);
+  ctx.restore();
+
+  ctx.fillStyle = '#2d2a25';
+  ctx.textBaseline = 'top';
+  ctx.font = '600 20px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Apple Computer, Inc.', 46, 126);
+  ctx.font = '500 18px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Cupertino, California', 46, 154);
+  ctx.fillText('Assembled in Japan', 46, 182);
+  ctx.font = '600 19px "IBM Plex Mono", monospace';
+  ctx.fillText('100-240V~  50-60 Hz  1.3A Max', 46, 224);
+
+  // Safety & certification marks (UL, CSA, TUV/GS, CE, VCCI)
+  ctx.strokeStyle = '#272420';
+  ctx.fillStyle = '#272420';
+  ctx.lineWidth = 2.6;
+  const certs = [
+    { x: 74, y: 312, lbl: 'UL' },
+    { x: 146, y: 312, lbl: 'CSA' },
+    { x: 218, y: 312, lbl: 'GS' },
+    { x: 290, y: 312, lbl: 'TÜV' },
+  ];
+  for (const c of certs) {
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 24, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.font = '700 16px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(c.lbl, c.x, c.y);
+  }
+  ctx.textAlign = 'left';
+  ctx.font = '700 32px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('CE', 346, 296);
+  ctx.font = '600 14px "IBM Plex Mono", monospace';
+  ctx.fillText('LISTED 88P4 I.T.E.  ·  DEMKO · SEMKO · NEMKO · SETI', 46, 366);
+  ctx.fillText('DHHS RULES 21 CFR SUBCHAPTER J APPLICABLE AT DATE OF MANUFACTURE', 46, 396);
+  ctx.fillText('S/N  CY34208KM12', 46, 434);
+
+  // --- CENTER COLUMN: Boxed FCC ID / Family Number / Factory ID + Warning Triangle ---
+  const cX = 568;
+  ctx.strokeStyle = '#2a2722';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(cX, 46, 362, 134);
+
+  ctx.fillStyle = '#25221e';
+  ctx.font = '700 20px "IBM Plex Mono", monospace';
+  ctx.fillText('FCC ID: BCGM1212', cX + 18, 64);
+  ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Family Number: M1212', cX + 18, 102);
+  ctx.fillText('Factory ID: SDN', cX + 18, 136);
+
+  // Warning triangle with lightning bolt
+  const triCx = cX + 46;
+  const triTopY = 212;
+  ctx.beginPath();
+  ctx.moveTo(triCx, triTopY);
+  ctx.lineTo(triCx + 38, triTopY + 66);
+  ctx.lineTo(triCx - 38, triTopY + 66);
+  ctx.closePath();
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+
+  // Lightning bolt inside triangle
+  ctx.beginPath();
+  ctx.moveTo(triCx + 3, triTopY + 18);
+  ctx.lineTo(triCx - 8, triTopY + 38);
+  ctx.lineTo(triCx + 1, triTopY + 38);
+  ctx.lineTo(triCx - 5, triTopY + 57);
+  ctx.lineTo(triCx + 10, triTopY + 34);
+  ctx.lineTo(triCx + 1, triTopY + 34);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.font = '700 19px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('WARNING / ADVERTENCIA', cX + 98, 214);
+  ctx.font = '500 13.5px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('TO PREVENT FIRE OR SHOCK HAZARD,', cX + 98, 242);
+  ctx.fillText('DO NOT EXPOSE THIS UNIT TO RAIN', cX + 98, 260);
+  ctx.fillText('OR MOISTURE. NO USER-SERVICEABLE', cX + 98, 278);
+  ctx.fillText('PARTS INSIDE. REFER SERVICING TO', cX + 98, 296);
+  ctx.fillText('QUALIFIED SERVICE PERSONNEL.', cX + 98, 314);
+  ctx.fillText('PARA EVITAR RIESGO DE DESCARGA,', cX + 98, 342);
+  ctx.fillText('NO ABRIR LA CUBIERTA POSTERIOR.', cX + 98, 360);
+
+  // Vertical divider line
+  ctx.strokeStyle = 'rgba(42,39,34,0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(966, 40);
+  ctx.lineTo(966, h - 40);
+  ctx.stroke();
+
+  // --- RIGHT COLUMN: Tiny FCC Compliance Paragraphs + Copyright ---
+  const rX = 994;
+  ctx.fillStyle = '#2d2a24';
+  ctx.font = '700 15px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('FCC COMPLIANCE STATEMENT', rX, 48);
+
+  ctx.font = '400 13.5px "Plus Jakarta Sans", sans-serif';
+  const fccLines = [
+    'This device complies with Part 15 of the FCC Rules. Operation',
+    'is subject to the following two conditions: (1) this device may',
+    'not cause harmful interference, and (2) this device must accept',
+    'any interference received, including interference that may',
+    'cause undesired operation.',
+    '',
+    'Tested To Comply With FCC Standards — Class B computing',
+    'device peripheral pursuant to Subpart B of Part 15 of FCC Rules.',
+    'Shielded interface cable must be used to comply with emission',
+    'limits. Modifications not expressly approved by Apple Computer,',
+    'Inc. could void user authority to operate this equipment.',
+    '',
+    'This digital apparatus does not exceed the Class B limits for',
+    'radio noise emissions from digital apparatus set out in the Radio',
+    'Interference Regulations of the Canadian Department of',
+    'Communications.  CAN ICES-3 (B) / NMB-3 (B).',
+    '',
+    'Manufactured under one or more Sony Trinitron patents.',
+  ];
+  fccLines.forEach((line, idx) => {
+    if (line) ctx.fillText(line, rX, 78 + idx * 20);
+  });
+
+  ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('© 1993 Apple Computer, Inc. All rights reserved.  825-1712-A', rX, 446);
+
+  return finalizeTexture(canvas, true, maxAnisotropy);
+}
+
+/**
+ * Rear connector bay markings texture (transparent silkscreen strip above bay):
+ * "~" above left IEC inlet, monitor icon above right cable entry.
+ */
+export function createM1212RearPanelGraphicMaps(maxAnisotropy: number): THREE.CanvasTexture {
+  const w = 1024;
+  const h = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.fillStyle = '#36322b';
+  ctx.strokeStyle = '#36322b';
+  // Left: AC "~" symbol above IEC power inlet (x ≈ 0.19)
+  ctx.font = '700 48px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('~', w * 0.19, h * 0.54);
+
+  // Right: tiny CRT monitor icon above captive video cable entry (x ≈ 0.81)
+  const mx = w * 0.81;
+  const my = h * 0.5;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(mx - 22, my - 15, 44, 28);
+  ctx.fillRect(mx - 9, my + 14, 18, 7);
+  ctx.fillRect(mx - 16, my + 21, 32, 4);
+
+  return finalizeTexture(canvas, true, maxAnisotropy);
+}
+
+/**
+ * Subtle surface dust specks and faint corner smudges for the outer Sony Trinitron CRT glass.
+ */
+export function createM1212GlassMaps(maxAnisotropy: number): {
+  roughnessMap: THREE.CanvasTexture;
+  dustMap: THREE.CanvasTexture;
+} {
+  const size = 512;
+  const rCan = document.createElement('canvas');
+  rCan.width = size;
+  rCan.height = size;
+  const rCtx = rCan.getContext('2d')!;
+
+  const dCan = document.createElement('canvas');
+  dCan.width = size;
+  dCan.height = size;
+  const dCtx = dCan.getContext('2d')!;
+
+  // Smooth glass base roughness (~0.05) with dust/smudges raising roughness near corners
+  rCtx.fillStyle = 'rgb(16, 16, 16)';
+  rCtx.fillRect(0, 0, size, size);
+
+  dCtx.fillStyle = 'rgb(20, 20, 20)';
+  dCtx.fillRect(0, 0, size, size);
+
+  const vig = rCtx.createRadialGradient(size * 0.5, size * 0.5, size * 0.24, size * 0.5, size * 0.5, size * 0.7);
+  vig.addColorStop(0, 'rgba(85, 85, 85, 0)');
+  vig.addColorStop(1, 'rgba(95, 95, 95, 0.52)');
+  rCtx.fillStyle = vig;
+  rCtx.fillRect(0, 0, size, size);
+
+  const rng = createRng(1293);
+  // Subtle smudge near bottom-right corner
+  const sm = rCtx.createRadialGradient(size * 0.78, size * 0.78, 4, size * 0.78, size * 0.78, 72);
+  sm.addColorStop(0, 'rgba(95, 95, 95, 0.45)');
+  sm.addColorStop(1, 'rgba(95, 95, 95, 0)');
+  rCtx.fillStyle = sm;
+  rCtx.fillRect(0, 0, size, size);
+
+  // Fine dust motes
+  for (let i = 0; i < 650; i++) {
+    const x = rng() * size;
+    const y = rng() * size;
+    const a = 0.08 + rng() * 0.22;
+    rCtx.fillStyle = `rgba(170,170,170,${a})`;
+    rCtx.fillRect(x, y, 1.5, 1.5);
+    dCtx.fillStyle = `rgba(185,180,168,${a * 0.7})`;
+    dCtx.fillRect(x, y, 1.5, 1.5);
+  }
+
+  return {
+    roughnessMap: finalizeTexture(rCan, false, maxAnisotropy),
+    dustMap: finalizeTexture(dCan, true, maxAnisotropy),
+  };
+}
+
+/**
+ * Simple authentic 1994 Mac System 7.5 gray desktop texture displayed when the M1212 is ON.
+ */
+export function createMacDesktopScreenTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const w = 640;
+  const h = 480;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  // Dark Trinitron CRT phosphor overscan margin around the active 4:3 raster
+  ctx.fillStyle = '#111513';
+  ctx.fillRect(0, 0, w, h);
+
+  const padX = 16;
+  const padY = 14;
+  ctx.save();
+  ctx.translate(padX, padY);
+  ctx.scale((w - padX * 2) / w, (h - padY * 2) / h);
+
+  // Classic System 7 stippled gray desktop
+  ctx.fillStyle = '#aeb3ba';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#9aa0a8';
+  for (let y = 26; y < h; y += 2) {
+    for (let x = y % 4 === 0 ? 0 : 1; x < w; x += 2) {
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+
+  // White menu bar
+  ctx.fillStyle = '#f2f2ef';
+  ctx.fillRect(0, 0, w, 24);
+  ctx.fillStyle = '#181818';
+  ctx.fillRect(0, 24, w, 2);
+
+  // Rainbow Apple logo in menu bar
+  drawClassicRainbowApple(ctx, 20, 12, 16, 75);
+
+  // Menu items
+  ctx.fillStyle = '#111111';
+  ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('File    Edit    View    Label    Special', 44, 12);
+  ctx.textAlign = 'right';
+  ctx.font = '600 12px "IBM Plex Mono", monospace';
+  ctx.fillText('11:42 PM', w - 16, 12);
+  ctx.textAlign = 'left';
+
+  // Classic Macintosh HD window (System 7 pinstripe title bar)
+  const winX = 56;
+  const winY = 66;
+  const winW = 330;
+  const winH = 228;
+  ctx.fillStyle = '#111111';
+  ctx.fillRect(winX + 3, winY + 3, winW, winH);
+  ctx.fillStyle = '#f4f4f1';
+  ctx.fillRect(winX, winY, winW, winH);
+  ctx.strokeStyle = '#111111';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(winX, winY, winW, winH);
+
+  // Title bar pinstripes
+  for (let py = winY + 5; py < winY + 21; py += 2) {
+    ctx.fillStyle = '#181818';
+    ctx.fillRect(winX + 4, py, winW - 8, 1);
+  }
+  ctx.fillStyle = '#f4f4f1';
+  ctx.fillRect(winX + 12, winY + 5, 14, 14);
+  ctx.strokeRect(winX + 12, winY + 5, 14, 14);
+  ctx.fillRect(winX + winW / 2 - 58, winY + 2, 116, 20);
+  ctx.fillStyle = '#111111';
+  ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Macintosh HD', winX + winW / 2, winY + 13);
+  ctx.textAlign = 'left';
+
+  // Info strip under titlebar
+  ctx.fillStyle = '#111111';
+  ctx.fillRect(winX, winY + 23, winW, 1.5);
+  ctx.font = '500 11px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('3 items    184.2 MB in disk    315.8 MB available', winX + 14, winY + 35);
+  ctx.fillRect(winX, winY + 46, winW, 1.5);
+
+  // Folder icons inside Finder window
+  const drawFolder = (fx: number, fy: number, label: string) => {
+    ctx.fillStyle = '#cfd4dc';
+    ctx.fillRect(fx, fy + 6, 38, 26);
+    ctx.fillRect(fx + 2, fy, 16, 7);
+    ctx.strokeStyle = '#1a1a1a';
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(fx, fy + 6, 38, 26);
+    ctx.fillStyle = '#111111';
+    ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, fx + 19, fy + 44);
+    ctx.textAlign = 'left';
+  };
+  drawFolder(winX + 36, winY + 72, 'System Folder');
+  drawFolder(winX + 138, winY + 72, 'Applications');
+  drawFolder(winX + 240, winY + 72, 'Documents');
+
+  // Desktop HD icon top-right
+  const hdX = w - 76;
+  const hdY = 48;
+  ctx.fillStyle = '#e5e8ec';
+  ctx.fillRect(hdX, hdY, 44, 34);
+  ctx.strokeStyle = '#181818';
+  ctx.lineWidth = 1.8;
+  ctx.strokeRect(hdX, hdY, 44, 34);
+  ctx.fillStyle = '#181818';
+  ctx.fillRect(hdX + 6, hdY + 24, 10, 3);
+  ctx.fillStyle = '#f2f2ef';
+  ctx.fillRect(hdX - 18, hdY + 38, 80, 14);
+  ctx.fillStyle = '#111111';
+  ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Macintosh HD', hdX + 22, hdY + 45);
+
+  // Classic Trash Can icon bottom-right
+  const trX = w - 68;
+  const trY = h - 72;
+  ctx.fillStyle = '#dfe2e6';
+  ctx.fillRect(trX + 4, trY + 8, 26, 30);
+  ctx.strokeRect(trX + 4, trY + 8, 26, 30);
+  ctx.fillRect(trX, trY + 4, 34, 5);
+  ctx.strokeRect(trX, trY + 4, 34, 5);
+  ctx.fillStyle = '#f2f2ef';
+  ctx.fillRect(trX - 6, trY + 44, 46, 14);
+  ctx.fillStyle = '#111111';
+  ctx.fillText('Trash', trX + 17, trY + 51);
+  ctx.textAlign = 'left';
+
+  ctx.restore();
+
+  return finalizeTexture(canvas, true, maxAnisotropy);
+}

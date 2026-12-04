@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, LampDesk, Camera } from 'lucide-react';
+import { ChevronDown, ChevronUp, LampDesk, Camera, Power } from 'lucide-react';
 import { PowerMacScene, LampLevel } from './components/PowerMacScene';
 import { CAMERA_PRESETS, CameraPresetId } from './scene/dimensions';
 
@@ -13,6 +13,7 @@ export default function App() {
   const [activePreset, setActivePreset] = useState<CameraPresetId>('hero');
   const [presetTrigger, setPresetTrigger] = useState(0);
   const [lampLevel, setLampLevel] = useState<LampLevel>('warm');
+  const [monitorOn, setMonitorOn] = useState(false);
   const [controlsCollapsed, setControlsCollapsed] = useState(false);
 
   useEffect(() => {
@@ -37,6 +38,8 @@ export default function App() {
         activePreset={activePreset}
         presetTrigger={presetTrigger}
         lampLevel={lampLevel}
+        monitorOn={monitorOn}
+        onToggleMonitorPower={() => setMonitorOn((prev) => !prev)}
       />
 
       {/* Minimal Top-Left Title Badge */}
@@ -46,10 +49,10 @@ export default function App() {
             className="text-base font-medium tracking-tight text-[#efe8db] leading-tight"
             style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontSize: '1.25rem' }}
           >
-            Power Macintosh 8100/80AV
+            Power Macintosh 8100/80AV &amp; M1212
           </h1>
           <p className="text-xs text-[#a59b8b] mt-0.5 whitespace-nowrap">
-            1994 · Apple Extended Keyboard II · Drag to orbit, scroll to zoom
+            1994 Tower · Macintosh Color Display · Click CRT power or drag to orbit
           </p>
         </div>
       </header>
@@ -117,6 +120,23 @@ export default function App() {
           </div>
 
           <div className="hidden lg:block h-5 w-px bg-[#342d25]" aria-hidden="true" />
+
+          {/* CRT Monitor Power Toggle */}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setMonitorOn((prev) => !prev)}
+              aria-pressed={monitorOn}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+                monitorOn
+                  ? 'bg-[#2c4732] border-[#4f8459] text-[#dff7e4]'
+                  : 'bg-[#1d1814] border-[#322b23] text-[#cfc5b4] hover:text-[#f4ede1] hover:border-[#5b4d3e]'
+              }`}
+            >
+              <Power className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>CRT: {monitorOn ? 'On' : 'Off'}</span>
+            </button>
+          </div>
 
           {/* Crystal Lamp Brightness */}
           <div className="flex items-center gap-1.5">

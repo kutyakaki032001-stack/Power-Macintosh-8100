@@ -7,8 +7,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { CAMERA_PRESETS, CameraPresetId } from '../scene/dimensions';
+import { CAMERA_PRESETS, CameraPresetId, SCENE_LAYOUT } from '../scene/dimensions';
 import { buildPowerMac8100 } from '../scene/powerMacModel';
+import { buildM1212Monitor, M1212BuildResult } from '../scene/m1212Monitor';
 import { buildPeripheralsAndCables } from '../scene/peripherals';
 import { buildBedroomAndDesk, LampLightRig } from '../scene/bedroomEnvironment';
 
@@ -18,6 +19,8 @@ interface PowerMacSceneProps {
   activePreset: CameraPresetId;
   presetTrigger: number;
   lampLevel: LampLevel;
+  monitorOn: boolean;
+  onToggleMonitorPower: () => void;
 }
 
 const FilmGrainVignetteShader = {
@@ -74,7 +77,14 @@ function detectSoftwareGl(): boolean {
   return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
 }
 
-export function PowerMacScene({ activePreset, presetTrigger, lampLevel }: PowerMacSceneProps) {
+export function PowerMacScene({
+  activePreset,
+  presetTrigger,
+  lampLevel,
+  monitorOn,
+  onToggleMonitorPower,
+}: PowerMacSceneProps) {
+  const viewportRef = useRef<HTMLDivElement | null>(null);
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
   const [contextLost, setContextLost] = useState(false);
@@ -82,6 +92,12 @@ export function PowerMacScene({ activePreset, presetTrigger, lampLevel }: PowerM
   const controlsRef = useRef<OrbitControls | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const lampRigRef = useRef<LampLightRig | null>(null);
+  const m1212Ref = useRef<M1212BuildResult | null>(null);
+  const monitorOnRef = useRef(monitorOn);
+  const onToggleMonitorRef = useRef(onToggleMonitorPower);
+  monitorOnRef.current = monitorOn;
+  onToggleMonitorRef.current = onToggleMonitorPower;
+
   const requestRenderRef = useRef<(() => void) | null>(null);
   const transitionActiveRef = useRef(false);
   const desiredPosRef = useRef(new THREE.Vector3(...CAMERA_PRESETS[0].position));
@@ -171,12 +187,27 @@ export function PowerMacScene({ activePreset, presetTrigger, lampLevel }: PowerM
       controls.update();
       controlsRef.current = controls;
 
-      // Build Power Mac 8100/80AV, Peripherals + Cables, and 90s Night Bedroom
+      // Build Power Mac 8100/80AV, M1212 Color Display, Peripherals + Cables, and 90s Night Bedroom
       const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
       const powerMac = buildPowerMac8100(maxAnisotropy);
-      powerMac.group.position.set(-1.55, 0, -0.35);
-      powerMac.group.rotation.y = 0.08;
+      powerMac.group.position.set(
+        SCENE_LAYOUT.towerPos.x,
+        SCENE_LAYOUT.towerPos.y,
+        SCENE_LAYOUT.towerPos.z
+      );
+      powerMac.group.rotation.y = SCENE_LAYOUT.towerRotY;
       scene.add(powerMac.group);
+
+      const m1212 = buildM1212Monitor(maxAnisotropy, isSoftwareGl);
+      m1212.group.position.set(
+        SCENE_LAYOUT.monitorPos.x,
+        SCENE_LAYOUT.monitorPos.y,
+        SCENE_LAYOUT.monitorPos.z
+      );
+      m1212.group.rotation.y = SCENE_LAYOUT.monitorRotY;
+      m1212.setPowerState(monitorOnRef.current, true);
+      scene.add(m1212.group);
+      m1212Ref.current = m1212;
 
       const peripherals = buildPeripheralsAndCables(
         maxAnisotropy,
@@ -184,7 +215,10 @@ export function PowerMacScene({ activePreset, presetTrigger, lampLevel }: PowerM
         powerMac.adbPortWorldLocal,
         powerMac.powerInletWorldLocal,
         powerMac.monitorPowerWorldLocal,
-        powerMac.avVideoPortWorldLocal
+        powerMac.avVideoPortWorldLocal,
+        m1212.group,
+        m1212.videoCableExitLocal,
+        m1212.powerInletLocal
       );
       scene.add(peripherals.group);
 
@@ -221,19 +255,26 @@ export function PowerMacScene({ activePreset, presetTrigger, lampLevel }: PowerM
             timeoutId = window.setTimeout(poll, 5);
           } else {
             if (sync) gl.deleteSync(sync);
-            timeoutId = window.setTimeout(cb, 80);
+            timeoutId = window.setTimeout(cb, 15);
           }
         };
         timeoutId = window.setTimeout(poll, 5);
       };
 
       let lastTime = performance.now();
+      let frameSeq = 0;
 
       const renderFrame = () => {
         if (cancelled) return;
         const now = performance.now();
-        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        const dt = Math.min(isSoftwareGl ? 0.35 : 0.05, (now - lastTime) / 1000);
         lastTime = now;
+
+        const crtAnimating = m1212.update(dt, now * 0.001);
+        if (crtAnimating || (m1212.isPowerOn() && !isSoftwareGl)) {
+          renderDirty = true;
+        }
+        viewportRef.current?.setAttribute('data-crt-settled', crtAnimating ? 'false' : 'true');
 
         if (transitionActiveRef.current) {
           if (isSoftwareGl) {
@@ -286,6 +327,7 @@ export function PowerMacScene({ activePreset, presetTrigger, lampLevel }: PowerM
           renderFrame();
           const done = () => {
             renderBusy = false;
+            viewportRef.current?.setAttribute('data-frame-seq', String(++frameSeq));
             if (renderDirty) requestRender();
           };
           if (isSoftwareGl) afterDraw(done);
@@ -293,6 +335,45 @@ export function PowerMacScene({ activePreset, presetTrigger, lampLevel }: PowerM
         });
       }
       requestRenderRef.current = requestRender;
+
+      // Clickable 3D M1212 power button raycasting (only against the small button hit target)
+      const raycaster = new THREE.Raycaster();
+      const pointerNdc = new THREE.Vector2();
+      let downX = 0;
+      let downY = 0;
+      let lastHoverCheck = 0;
+
+      const hitTestPowerButton = (clientX: number, clientY: number) => {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return false;
+        pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNdc, camera);
+        const hits = raycaster.intersectObject(m1212.powerButtonHitTarget, false);
+        return hits.length > 0;
+      };
+
+      const onPointerDown = (e: PointerEvent) => {
+        downX = e.clientX;
+        downY = e.clientY;
+      };
+      const onPointerUp = (e: PointerEvent) => {
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) < 6) {
+          if (hitTestPowerButton(e.clientX, e.clientY)) {
+            onToggleMonitorRef.current();
+          }
+        }
+      };
+      const onPointerMove = (e: PointerEvent) => {
+        const now = performance.now();
+        if (now - lastHoverCheck < 50) return;
+        lastHoverCheck = now;
+        canvas.style.cursor = hitTestPowerButton(e.clientX, e.clientY) ? 'pointer' : 'grab';
+      };
+
+      canvas.addEventListener('pointerdown', onPointerDown);
+      canvas.addEventListener('pointerup', onPointerUp);
+      canvas.addEventListener('pointermove', onPointerMove);
 
       const onControlChange = () => requestRender();
       const onControlStart = () => {
@@ -334,6 +415,9 @@ export function PowerMacScene({ activePreset, presetTrigger, lampLevel }: PowerM
 
       cleanups.push(() => {
         window.removeEventListener('resize', onResize);
+        canvas.removeEventListener('pointerdown', onPointerDown);
+        canvas.removeEventListener('pointerup', onPointerUp);
+        canvas.removeEventListener('pointermove', onPointerMove);
         controls.removeEventListener('change', onControlChange);
         controls.removeEventListener('start', onControlStart);
         canvas.removeEventListener('webglcontextlost', onLost);
@@ -341,6 +425,8 @@ export function PowerMacScene({ activePreset, presetTrigger, lampLevel }: PowerM
         controls.dispose();
         composer?.dispose();
         powerMac.dispose();
+        m1212.dispose();
+        m1212Ref.current = null;
         peripherals.dispose();
         bedroom.dispose();
         envTex.dispose();
@@ -386,11 +472,23 @@ export function PowerMacScene({ activePreset, presetTrigger, lampLevel }: PowerM
     requestRenderRef.current?.();
   }, [lampLevel]);
 
+  // Sync M1212 CRT power state and trigger warm-up / cooldown rendering
+  useEffect(() => {
+    const mon = m1212Ref.current;
+    if (!mon) return;
+    mon.setPowerState(monitorOn);
+    requestRenderRef.current?.();
+  }, [monitorOn]);
+
   return (
     <div
+      ref={viewportRef}
       className="relative w-full h-full overflow-hidden bg-[#050404]"
       data-testid="powermac-viewport"
       data-scene-ready={sceneReady ? 'true' : 'false'}
+      data-monitor-power={monitorOn ? 'on' : 'off'}
+      data-crt-settled="true"
+      data-frame-seq="0"
     >
       {/* Isolated WebGL mount container */}
       <div ref={mountRef} className="w-full h-full" />

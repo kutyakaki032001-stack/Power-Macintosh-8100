@@ -384,7 +384,7 @@ export interface PeripheralsBuildResult {
 
 /**
  * Builds the Apple Extended Keyboard II, Apple Desktop Bus Mouse II,
- * and gravity-draped ADB, AC Power, and reserved Monitor cables.
+ * and gravity-draped ADB, AC Power, and M1212 Display video & power cables.
  */
 export function buildPeripheralsAndCables(
   maxAnisotropy: number,
@@ -392,7 +392,10 @@ export function buildPeripheralsAndCables(
   adbPortLocal: THREE.Vector3,
   powerInletLocal: THREE.Vector3,
   monitorPowerLocal: THREE.Vector3,
-  avVideoPortLocal: THREE.Vector3
+  avVideoPortLocal: THREE.Vector3,
+  monitorGroup: THREE.Group,
+  monitorVideoExitLocal: THREE.Vector3,
+  monitorPowerInletLocal: THREE.Vector3
 ): PeripheralsBuildResult {
   const disposables: Array<{ dispose: () => void }> = [];
   const track = <T extends { dispose: () => void }>(d: T) => {
@@ -647,12 +650,16 @@ export function buildPeripheralsAndCables(
   // 3. GRAVITY-DRAPED REALISTIC CABLES
   // ============================================================================
   towerGroup.updateMatrixWorld(true);
+  monitorGroup.updateMatrixWorld(true);
   const toWorld = (localPt: THREE.Vector3) => localPt.clone().applyMatrix4(towerGroup.matrixWorld);
+  const toMonWorld = (localPt: THREE.Vector3) => localPt.clone().applyMatrix4(monitorGroup.matrixWorld);
 
   const adbWorld = toWorld(adbPortLocal);
   const acWorld = toWorld(powerInletLocal);
   const monAcWorld = toWorld(monitorPowerLocal);
   const avVidWorld = toWorld(avVideoPortLocal);
+  const monVidExitWorld = toMonWorld(monitorVideoExitLocal);
+  const monPowerInletWorld = toMonWorld(monitorPowerInletLocal);
 
   const addCable = (
     points: THREE.Vector3[],
@@ -728,32 +735,121 @@ export function buildPeripheralsAndCables(
     48
   );
 
-  // D. Reserved Monitor Power Jumper + AV Video Cable routed neatly behind the empty M1212 zone
-  const monZone = SCENE_LAYOUT.reservedMonitorZone;
-  addCable(
-    [
-      monAcWorld,
-      new THREE.Vector3(monAcWorld.x - 0.02, monAcWorld.y - 0.08, monAcWorld.z - 0.25),
-      new THREE.Vector3(0.25, 0.95, -2.85),
-      new THREE.Vector3(0.85, 0.032, -2.68),
-      new THREE.Vector3(monZone.centerX - 0.35, 0.032, monZone.centerZ - 1.55),
-    ],
-    0.032,
-    cableBlackMat,
-    42
+  // D. M1212 Monitor AC Power Cord (Power Mac monitor pass-through outlet -> M1212 IEC C14 inlet)
+  const towerMonAcPlugGroup = new THREE.Group();
+  towerMonAcPlugGroup.position.copy(monAcWorld);
+  towerMonAcPlugGroup.rotation.y = SCENE_LAYOUT.towerRotY;
+  const towerIecPlugBody = new THREE.Mesh(
+    track(new THREE.BoxGeometry(0.2, 0.14, 0.24)),
+    cableBlackMat
   );
+  towerIecPlugBody.position.set(0, 0, -0.08);
+  towerIecPlugBody.castShadow = true;
+  towerMonAcPlugGroup.add(towerIecPlugBody);
+  group.add(towerMonAcPlugGroup);
+  towerMonAcPlugGroup.updateMatrixWorld(true);
+  const towerMonAcTail = new THREE.Vector3(0, 0, -0.2).applyMatrix4(towerMonAcPlugGroup.matrixWorld);
+
+  const monAcPlugGroup = new THREE.Group();
+  monAcPlugGroup.position.copy(monPowerInletWorld);
+  monAcPlugGroup.rotation.y = SCENE_LAYOUT.monitorRotY;
+  const monIecPlugBody = new THREE.Mesh(
+    track(new THREE.BoxGeometry(0.21, 0.145, 0.26)),
+    cableBlackMat
+  );
+  monIecPlugBody.position.set(0, 0, -0.09);
+  monIecPlugBody.castShadow = true;
+  monAcPlugGroup.add(monIecPlugBody);
+  group.add(monAcPlugGroup);
+  monAcPlugGroup.updateMatrixWorld(true);
+  const monAcPlugTail = new THREE.Vector3(0, -0.01, -0.2).applyMatrix4(monAcPlugGroup.matrixWorld);
 
   addCable(
     [
-      avVidWorld,
-      new THREE.Vector3(avVidWorld.x + 0.04, avVidWorld.y - 0.04, avVidWorld.z - 0.26),
-      new THREE.Vector3(0.15, 0.24, -2.75),
-      new THREE.Vector3(monZone.centerX - 0.55, 0.03, monZone.centerZ - 1.62),
-      new THREE.Vector3(monZone.centerX - 0.1, 0.03, monZone.centerZ - 1.48),
+      towerMonAcTail,
+      new THREE.Vector3(towerMonAcTail.x - 0.02, towerMonAcTail.y - 0.08, towerMonAcTail.z - 0.24),
+      new THREE.Vector3(-0.35, 0.85, -3.12),
+      new THREE.Vector3(0.45, 0.038, -3.18),
+      new THREE.Vector3(monAcPlugTail.x - 0.25, 0.042, monAcPlugTail.z - 0.42),
+      new THREE.Vector3(monAcPlugTail.x, monAcPlugTail.y - 0.08, monAcPlugTail.z - 0.16),
+      monAcPlugTail,
     ],
-    0.028,
-    cableBeigeMat,
-    42
+    0.032,
+    cableBlackMat,
+    56
+  );
+
+  // E. M1212 Captive Light-Grey Video Cable -> Grey DB-15 Connector w/ 2 Thumbscrews at Power Mac AV Port
+  const db15Group = new THREE.Group();
+  db15Group.position.copy(avVidWorld);
+  db15Group.rotation.y = SCENE_LAYOUT.towerRotY;
+  const db15Mat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xc2bbb0,
+      roughness: 0.52,
+      metalness: 0.04,
+    })
+  );
+  const thumbscrewMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xa8a196,
+      roughness: 0.42,
+      metalness: 0.35,
+    })
+  );
+
+  // Note: Power Mac rear video port is oriented vertically along Y on the left I/O column
+  const db15Hood = new THREE.Mesh(
+    track(new THREE.BoxGeometry(0.11, 0.24, 0.18)),
+    db15Mat
+  );
+  db15Hood.position.set(0, 0, -0.08);
+  db15Hood.castShadow = true;
+  db15Group.add(db15Hood);
+
+  const db15Boot = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(0.036, 0.048, 0.1, 12)),
+    db15Mat
+  );
+  db15Boot.rotation.x = Math.PI / 2;
+  db15Boot.position.set(0, 0, -0.2);
+  db15Group.add(db15Boot);
+
+  // Two knurled thumbscrews flanking the DB-15 connector hood
+  for (const sy of [-0.145, 0.145]) {
+    const shaft = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.015, 0.015, 0.16, 10)),
+      thumbscrewMat
+    );
+    shaft.rotation.x = Math.PI / 2;
+    shaft.position.set(0, sy, -0.09);
+    db15Group.add(shaft);
+
+    const knob = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.03, 0.03, 0.065, 14)),
+      thumbscrewMat
+    );
+    knob.rotation.x = Math.PI / 2;
+    knob.position.set(0, sy, -0.175);
+    db15Group.add(knob);
+  }
+  group.add(db15Group);
+  db15Group.updateMatrixWorld(true);
+  const db15ExitWorld = new THREE.Vector3(0, 0, -0.24).applyMatrix4(db15Group.matrixWorld);
+
+  addCable(
+    [
+      monVidExitWorld,
+      new THREE.Vector3(monVidExitWorld.x, monVidExitWorld.y - 0.1, monVidExitWorld.z - 0.22),
+      new THREE.Vector3(monVidExitWorld.x + 0.15, 0.042, monVidExitWorld.z - 0.55),
+      new THREE.Vector3(0.45, 0.038, -2.92),
+      new THREE.Vector3(db15ExitWorld.x + 0.45, 0.18, db15ExitWorld.z - 0.55),
+      new THREE.Vector3(db15ExitWorld.x + 0.06, db15ExitWorld.y - 0.05, db15ExitWorld.z - 0.18),
+      db15ExitWorld,
+    ],
+    0.034,
+    db15Mat,
+    60
   );
 
   return {

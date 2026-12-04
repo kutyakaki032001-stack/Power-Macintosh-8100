@@ -37,20 +37,67 @@ export const DESK_DIMS = {
 } as const;
 
 /**
+ * Physical dimensions of the 1993 Apple Macintosh Color Display M1212 (14" Sony Trinitron CRT)
+ * in decimeters (1 unit = 10 cm), measured 1:1 from reference photos:
+ *   Front bezel width W = 3.48 (34.8 cm)
+ *   Front bezel height = 0.82 W (28.54 cm)
+ *   Total depth = 1.10 W (38.28 cm)
+ */
+export const M1212_W = 3.48;
+
+export const M1212_DIMS = {
+  width: M1212_W,
+  bezelHeight: 0.82 * M1212_W, // 2.8536
+  totalDepth: 1.1 * M1212_W, // 3.828
+  /** Rectangular CRT screen opening inside front bezel (origin top-left of bezel face) */
+  screenLeft: 0.11 * M1212_W,
+  screenWidth: 0.78 * M1212_W,
+  screenTop: 0.13 * M1212_W,
+  screenHeight: 0.595 * M1212_W,
+  /** Bottom bezel margin below screen opening ≈ 0.095 W */
+  logoCenterX: 0.12 * M1212_W,
+  logoWidth: 0.03 * M1212_W,
+  ledCenterX: 0.875 * M1212_W,
+  ledWidth: 0.027 * M1212_W,
+  ledHeight: 0.01 * M1212_W,
+  /** Control strip below bezel */
+  stripLeft: 0.05 * M1212_W,
+  stripRight: 0.93 * M1212_W,
+  stripHeight: 0.05 * M1212_W,
+  knobDiameter: 0.055 * M1212_W,
+  contrastKnobX: 0.2 * M1212_W,
+  brightnessKnobX: 0.3 * M1212_W,
+  powerBtnWidth: 0.06 * M1212_W,
+  powerBtnHeight: 0.025 * M1212_W,
+  powerBtnCenterX: 0.8475 * M1212_W,
+  /** Tilt/swivel base plate */
+  baseLeft: 0.05 * M1212_W,
+  baseRight: 0.915 * M1212_W,
+  baseThickness: 0.1 * M1212_W,
+  /** Rear boxy enclosure dimensions */
+  rearWidthRatio: 0.63,
+  rearHeightRatio: 0.72,
+  /** Gentle upward ergonomic tilt (~3.5 degrees) */
+  tiltRadians: (3.5 * Math.PI) / 180,
+} as const;
+
+/**
  * Placement of hero assets on the desk surface (Y = 0 is the tabletop).
- * Tower sits on the left-center of the desk; open reserved space to its right
- * (X from +0.25 to +3.85) is kept clear for the 12" Macintosh Color Display M1212.
+ * Tower sits on the left-center of the desk; M1212 monitor sits in the reserved
+ * space to its right, centered cleanly behind the Apple Extended Keyboard II.
  */
 export const SCENE_LAYOUT = {
   towerPos: { x: -1.55, y: 0, z: -0.35 },
   towerRotY: 0.08,
-  /** Reserved clear footprint for the upcoming 12" Apple M1212 monitor */
+  /** Reserved clear footprint for the Apple Macintosh Color Display M1212 */
   reservedMonitorZone: {
-    centerX: 1.85,
-    centerZ: -0.55,
-    width: 3.3,
-    depth: 3.4,
+    centerX: 1.62,
+    centerZ: -0.68,
+    width: 3.48,
+    depth: 3.83,
   },
+  monitorPos: { x: 1.62, y: 0, z: -0.68 },
+  monitorRotY: -0.04,
   keyboardPos: { x: 1.35, y: 0, z: 2.15 },
   keyboardRotY: -0.04,
   mousePos: { x: 4.35, y: 0, z: 2.18 },
@@ -64,6 +111,9 @@ export type CameraPresetId =
   | 'leftSide'
   | 'rearIO'
   | 'topVents'
+  | 'monitorFront'
+  | 'monitorSide'
+  | 'monitorRear'
   | 'peripherals'
   | 'bedroom';
 
@@ -78,12 +128,12 @@ export const CAMERA_PRESETS: CameraPreset[] = [
   {
     id: 'hero',
     label: '3/4 Hero',
-    position: [-6.6, 3.85, 6.9],
-    target: [-0.2, 1.48, 0.1],
+    position: [-5.8, 3.65, 7.6],
+    target: [0.25, 1.55, -0.05],
   },
   {
     id: 'front',
-    label: 'Front Face',
+    label: 'Tower Front',
     position: [-1.42, 2.05, 7.75],
     target: [-1.52, 1.55, -0.35],
   },
@@ -106,6 +156,24 @@ export const CAMERA_PRESETS: CameraPreset[] = [
     target: [-1.55, 2.8, -0.6],
   },
   {
+    id: 'monitorFront',
+    label: 'Monitor Front',
+    position: [1.45, 1.88, 6.45],
+    target: [1.62, 1.5, -0.15],
+  },
+  {
+    id: 'monitorSide',
+    label: 'Monitor Side',
+    position: [8.65, 2.02, 0.92],
+    target: [1.62, 1.48, -0.82],
+  },
+  {
+    id: 'monitorRear',
+    label: 'Monitor Rear',
+    position: [1.55, 2.05, -8.35],
+    target: [1.35, 1.5, -1.95],
+  },
+  {
     id: 'peripherals',
     label: 'Keyboard & Mouse',
     position: [2.3, 2.75, 6.25],
@@ -115,7 +183,7 @@ export const CAMERA_PRESETS: CameraPreset[] = [
     id: 'bedroom',
     label: 'Room Night',
     position: [6.4, 5.0, 10.2],
-    target: [-0.4, 1.4, 0.0],
+    target: [0.1, 1.4, 0.0],
   },
 ];
 
@@ -158,7 +226,19 @@ export function computeFrontBowZ(u: number): number {
 }
 
 /**
- * Pure check verifying the reserved monitor zone does not overlap the tower,
+ * Pure Sony Trinitron CRT glass convex bulge along normalized screen coordinates (u, v in [0, 1]).
+ * Trinitron tubes are primarily curved horizontally (cylindrical) with a very subtle vertical crown.
+ */
+export function computeTrinitronBulgeZ(u: number, v: number): number {
+  const nx = Math.max(-1, Math.min(1, (u - 0.5) * 2));
+  const ny = Math.max(-1, Math.min(1, (v - 0.5) * 2));
+  const horiz = 1 - nx * nx;
+  const vert = 1 - ny * ny;
+  return 0.088 * horiz + 0.012 * horiz * vert;
+}
+
+/**
+ * Pure check verifying the M1212 monitor zone does not collide with the tower,
  * keyboard, mouse, or crystal desk lamp footprints.
  */
 export function isReservedMonitorSpaceClear(): boolean {
